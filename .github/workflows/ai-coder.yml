@@ -1,0 +1,91 @@
+# Nombre del Workflow
+name: Gemini Frontend Modifier
+
+# Define cuándo se ejecutará este workflow
+on:
+  # Se ejecuta cuando hay un 'push' (subida de código)
+  push:
+    branches:
+      - master # Específicamente en la rama 'master'
+
+  # Permite ejecutar el workflow manualmente desde la interfaz de GitHub Actions
+  workflow_dispatch:
+    inputs:
+      # Definimos una entrada manual llamada 'prompt'
+      prompt:
+        description: "Instrucción para Gemini"
+        required: true # Es obligatorio si se ejecuta manualmente
+        type: string
+
+# Permisos necesarios para el token de GITHUB_TOKEN predeterminado
+permissions:
+  contents: write # Permite leer y escribir en el repositorio
+
+jobs:
+  # Definición del trabajo principal "modify-code"
+  modify-code:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'gemini:') }}
+    # Se ejecuta en una máquina virtual Ubuntu
+    runs-on: ubuntu-latest
+
+    steps:
+      # Paso 1: Obtener el código del repositorio actual
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      # Paso 2: Configurar el entorno de Python
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10" # Usamos Python 3.10
+
+      # Paso 3: Instalar las dependencias necesarias
+      # En este caso, el SDK de Google Generative AI para Python
+      - name: Instalar dependencias
+        run: pip install google-generativeai
+
+      # Paso 4: Ejecutar el script Python que interactúa con Gemini
+      - name: Ejecutar Script de Gemini
+        env:
+          # Inyectamos la API Key de Gemini desde los secretos del repositorio
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # El prompt viene del input manual O del mensaje del commit si fue un push
+          USER_PROMPT: ${{ inputs.prompt || github.event.head_commit.message }}
+        run: python .github/scripts/gemini_modifier.py
+
+      # Paso 5: Crear un Pull Request con los cambios generados
+      - name: Crear Pull Request
+        env:
+          # Token personal de GitHub (necesario para crear PRs y hacer push)
+          GH_TOKEN: ${{ secrets.MY_GITHUB_TOKEN }}
+        run: |
+          # Configuración de identidad de Git para los commits
+          git config --global user.name "ivanheral"
+          git config --global user.email "ivanhernandezal@gmail.com"
+
+          # Crear una nueva rama única para estos cambios basada en el ID de ejecución
+          BRANCH_NAME="gemini-changes-${{ github.run_id }}"
+          git checkout -b $BRANCH_NAME
+
+          # Añadir todos los archivos modificados o creados por el script
+          git add .
+
+          # Verificar si realmente hubo cambios
+          if git diff --staged --quiet; then
+            echo "No hay cambios generados."
+            exit 0 # Termina exitosamente si no hay nada que hacer
+          fi
+
+          # Crear el mensaje del commit usando el prompt original
+          COMMIT_MSG="${{ inputs.prompt || github.event.head_commit.message }}"
+          git commit -m "$COMMIT_MSG"
+
+          # Subir la nueva rama al repositorio remoto
+          # Usa el token secreto para autenticación HTTPS
+          git push https://x-access-token:${{ secrets.MY_GITHUB_TOKEN }}@github.com/ivanheral/gemini-automata.git $BRANCH_NAME
+
+          # Crear el Pull Request usando la CLI de GitHub (gh)
+          gh pr create --title "$COMMIT_MSG" \
+            --body "Cambios generados automáticamente por Gemini basados en la instrucción: ${{ inputs.prompt || github.event.head_commit.message }}" \
+            --head $BRANCH_NAME \
+            --base master

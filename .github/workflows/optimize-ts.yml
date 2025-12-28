@@ -1,0 +1,57 @@
+name: Gemini TS Optimizer
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "**.ts"
+      - "**.tsx"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  optimize-typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # Importante para que git diff HEAD~1 funcione
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install google-generativeai
+
+      - name: Run Gemini Optimizer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python .github/scripts/gemini_optimizer.py
+
+      - name: Create Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.MY_GITHUB_TOKEN }}
+        run: |
+          # Configurar git identity
+          git config --global user.name "ivanheral"
+          git config --global user.email "ivanhernandezal@gmail.com"
+
+          # Verificar si hay cambios
+          if git diff --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          # Commit changes directly
+          git add .
+          git commit -m "refactor: optimize typescript files with Gemini [skip ci]"
+
+          # Push to current branch
+          git push origin HEAD

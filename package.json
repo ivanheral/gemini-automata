@@ -1,0 +1,39 @@
+{
+  "name": "gemini-automata",
+  "version": "1.0.0",
+  "description": "An experimental environment for AI-driven development using Gemini and GitHub Actions for automated code modification and TypeScript optimization.",
+  "main": "main.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write .",
+    "gemini:run": "gh workflow run \"Gemini Frontend Modifier\" -f prompt=\"Genera un proyecto de nextjs\"",
+    "gemini:optimize": "gh workflow run \"Gemini TS Optimizer\""
+  },
+  "keywords": [
+    "gemini-ai",
+    "github-actions",
+    "typescript-automation",
+    "ai-coding-assistant",
+    "automation",
+    "google-gemini",
+    "llm-integration"
+  ],
+  "author": "Ivan Hernandez <ivanhernandezal@gmail.com>",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivanheral/gemini-automata.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ivanheral/gemini-automata/issues"
+  },
+  "homepage": "https://github.com/ivanheral/gemini-automata#readme",
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  }
+}
